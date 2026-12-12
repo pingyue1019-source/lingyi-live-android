@@ -22,12 +22,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK
+      - name: Prepare Android SDK
+        shell: bash
         run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          set -e
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Android SDK: $SDK_ROOT"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "找不到 sdkmanager"
+            exit 1
+          fi
+          chmod +x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0"
 
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -35,17 +43,19 @@ jobs:
           gradle-version: '8.2'
 
       - name: Extract Android project
+        shell: bash
         run: |
+          set -e
           mkdir -p source
           ZIP_FILE=$(find . -maxdepth 1 -name '*android7-source*.zip' -print -quit)
           if [ -z "$ZIP_FILE" ]; then
-            echo "找不到 Android 7 源码 ZIP，请确认已上传到仓库根目录。"
+            echo "找不到 Android 7 源码 ZIP"
             exit 1
           fi
           unzip -q "$ZIP_FILE" -d source
           PROJECT_DIR=$(find source -name settings.gradle -type f -printf '%h\n' | head -n 1)
           if [ -z "$PROJECT_DIR" ]; then
-            echo "源码 ZIP 中没有找到 settings.gradle"
+            echo "没有找到 settings.gradle"
             exit 1
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
