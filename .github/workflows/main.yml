@@ -81,7 +81,14 @@ jobs:
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
+      - name: Fix missing DisplayMetrics import
+        shell: bash
+        run: |
+          set -e
+          FILE="$PROJECT_DIR/app/src/main/java/com/lingyi/live/ScreenTranslateService.java"
+          if ! grep -q '^import android\.util\.DisplayMetrics;' "$FILE"; then
+            sed -i '/^package com\.lingyi\.live;/a import android.util.DisplayMetrics;' "$FILE"
+          fi
       - name: Build APK
         shell: bash
         run: |
